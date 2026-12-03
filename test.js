@@ -1,0 +1,18 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'territory-'));process.env.STATE_FILE=path.join(dir,'state.json');process.env.ADMIN_KEY='test-only-private-key-123456';
+const {server}=require('./server');
+test('multiplayer race: private answers, retries, claims, two-stage capture, restart',async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;const admin=process.env.ADMIN_KEY;
+ const state=async(key='')=>(await(await fetch(url+'/api/state',{headers:{'X-Game-Key':key}})).json()).state;
+ const act=async(key,action,extra={},status=200)=>{const r=await fetch(url+'/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-Game-Key':key},body:JSON.stringify({action,...extra})});assert.equal(r.status,status);return await r.json()};
+ try{
+ assert.equal((await state()).bank,undefined);await act(admin,'start');let a=await state(admin);assert.equal(a.bank.length,46);assert.ok(a.details.every(t=>t.status==='working'));const code=a.details[0].code;
+ let t=await state(code);assert.equal(t.activity.items[0].answer,undefined);assert.equal(t.activity.rationale,undefined);await act(code,'approve',{team:0},400);
+ const correct=()=>state(admin).then(s=>s.details[0].activity.items.map(q=>q.answer));
+ let answers=await correct();await act(code,'submit',{answers:answers.map(()=>'-999')});await act(admin,'approve',{team:0},400);await act(admin,'reject',{team:0,feedback:'Try again'});assert.equal((await state(code)).team.status,'working');await act(code,'submit',{answers});await act(admin,'approve',{team:0});assert.equal((await state(code)).team.status,'earned');await act(code,'take',{cell:1});assert.equal((await state(admin)).owners[1],0);
+ // Move through upper row to approach the opposing team at A5.
+ for(const cell of [2,3]){await act(code,'submit',{answers:await correct()});await act(admin,'approve',{team:0});await act(code,'take',{cell})}
+ await act(code,'submit',{answers:await correct()});await act(admin,'approve',{team:0});await act(code,'take',{cell:4},400);await act(admin,'round2');await act(code,'take',{cell:4});a=await state(admin);assert.equal(a.owners[4],-1);assert.equal(a.reservations[4],0);assert.equal(a.details[0].status,'working');await act(code,'submit',{answers:await correct()});await act(admin,'approve',{team:0});a=await state(admin);assert.equal(a.owners[4],0);assert.equal(a.reservations[4],undefined);assert.equal(a.details[0].status,'working');assert.ok(fs.existsSync(process.env.STATE_FILE));await act(code,'declarewinner',{team:1},400);await act(admin,'declarewinner',{team:99},400);const finalOwners=a.owners.slice();await act(admin,'declarewinner',{team:1});assert.equal((await state()).manualWinner,1);assert.equal((await state(code)).finished,true);assert.deepEqual((await state()).owners,finalOwners);assert.equal(JSON.parse(fs.readFileSync(process.env.STATE_FILE,'utf8')).manualWinner,1);await act(code,'submit',{answers:await correct()},400);await act(admin,'declarewinner',{team:2});assert.equal((await state()).manualWinner,2);await act(admin,'autowinner');assert.equal((await state()).manualWinner,null);assert.equal((await state()).finished,true);await act(admin,'reset',{names:['Alpha','Beta'],n:4});a=await state(admin);assert.equal(a.n,4);assert.equal(a.teams.length,2);assert.equal(a.started,false);assert.equal(a.manualWinner,null);await act(admin,'start');await act(admin,'finish');assert.equal((await state()).manualWinner,null);
+ }finally{await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true})}
+});

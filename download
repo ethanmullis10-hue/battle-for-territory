@@ -1,0 +1,4 @@
+node_modules/
+game_state.json
+game_state.json.tmp
+.env
