@@ -16,3 +16,7 @@ In Race dashboard, select a tribe under Declare a winner manually and confirm. T
 Free Render web services sleep after inactivity, can restart, and erase files on restart or redeploy. The instructor key stays in the environment, but the active race and team codes may reset. Open the site before class and test from two devices. For persistent state, use a paid persistent disk and set STATE_FILE to a file on that disk, e.g. `/var/data/game_state.json`. Do not rely on the free plan to preserve grades or attendance. No payment plan is automatically enabled by this project.
 
 Local optional testing: install Node.js 20+, run `npm start`, and use the printed local instructor link. Run `npm test` for server workflow tests. Students never need Node or Python installed.
+
+## Instructor upgrades
+
+The Question bank tab supports editable text, images, response formats, options, keys and rationales, new/duplicate/delete activities, JSON backup and restore. Edit before or after the race. The synchronized countdown is independently controlled by the instructor; zero does not automatically end the race. Game setup supports optional per-tribe celebration artwork. Every display shows the winner celebration; dismiss locally to return to the board. Export bank backups because free Render file storage can be reset.
